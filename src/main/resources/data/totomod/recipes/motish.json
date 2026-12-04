@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "totomod:motish_leaf" },
+    { "item": "minecraft:paper" }
+  ],
+  "result": { "item": "totomod:motish" }
+}

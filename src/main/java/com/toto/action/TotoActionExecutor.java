@@ -3,6 +3,7 @@ package com.toto.action;
 import com.toto.ai.TotoActionType;
 import com.toto.ai.TotoState;
 import com.toto.entity.TotoEntity;
+import com.toto.registry.ModItems;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
@@ -32,6 +33,12 @@ public class TotoActionExecutor {
     }
 
     private static double executeFollow(TotoEntity toto, TotoState state) {
+        // Solo el chill te sigue por esta via. Neutral te sigue con motish (TemptGoal)
+        // y el troll te persigue con su propio goal (TrollHarassGoal).
+        if (toto.getMode() != TotoEntity.MODE_CHILL) {
+            return 0.0D;
+        }
+
         Player target = null;
         if (toto.getTotoMemory().getBondedPlayerId() != null) {
             target = toto.level().getPlayerByUUID(toto.getTotoMemory().getBondedPlayerId());
@@ -60,7 +67,7 @@ public class TotoActionExecutor {
         List<ItemEntity> foodItems = toto.level().getEntitiesOfClass(
                 ItemEntity.class,
                 toto.getBoundingBox().inflate(14.0D),
-                item -> item.isAlive() && item.getItem().isEdible()
+                item -> item.isAlive() && item.getItem().is(ModItems.MOTISH)
         );
 
         if (!foodItems.isEmpty()) {
@@ -77,8 +84,7 @@ public class TotoActionExecutor {
                             nearestFood.discard();
                         }
                     }
-                    toto.heal(4.0F);
-                    state.ajustarHambre(-25.0D);
+                    toto.receiveMotish(null);
                     state.ajustarEnergia(8.0D);
                     return 0.90D;
                 }
@@ -87,8 +93,9 @@ public class TotoActionExecutor {
         }
 
         // Si no hay comida tirada, se acerca al jugador cercano por si tiene comida
+        // (en neutral no persigue al jugador: solo busca motish tirada)
         Player player = toto.level().getNearestPlayer(toto, 16.0D);
-        if (player != null) {
+        if (player != null && toto.getMode() != TotoEntity.MODE_NEUTRAL) {
             toto.getNavigation().moveTo(player, 1.0D);
             return 0.10D;
         }

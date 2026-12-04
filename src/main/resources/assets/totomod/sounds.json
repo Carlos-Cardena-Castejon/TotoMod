@@ -1,0 +1,38 @@
+{
+  "toto.motish_near": {
+    "sounds": [
+      "totomod:toto/motish_cerca",
+      "totomod:toto/motish_cerca2",
+      "totomod:toto/motish_cerca3"
+    ]
+  },
+  "toto.hurt": {
+    "sounds": [
+      "totomod:toto/toto_enojado",
+      "totomod:toto/toto_enojado1"
+    ]
+  },
+  "toto.neutral": {
+    "sounds": [
+      "totomod:toto/toto_neutro",
+      "totomod:toto/toto_neutro1",
+      "totomod:toto/toto_neutro2",
+      "totomod:toto/toto_neutro3"
+    ]
+  },
+  "toto.troll": {
+    "sounds": [
+      "totomod:toto/toto_troll",
+      "totomod:toto/toto_troll1",
+      "totomod:toto/toto_troll2",
+      "totomod:toto/toto_troll3"
+    ]
+  },
+  "toto.chill": {
+    "sounds": [
+      "totomod:toto/toto_chill",
+      "totomod:toto/toto_chill1",
+      "totomod:toto/toto_chill2"
+    ]
+  }
+}
