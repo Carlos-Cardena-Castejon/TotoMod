@@ -1,5 +1,6 @@
 package com.toto.entity;
 
+import com.toto.TotoMod;
 import com.toto.action.TotoActionExecutor;
 import com.toto.ai.TotoActionType;
 import com.toto.ai.TotoDecisionTree;
@@ -12,6 +13,9 @@ import com.toto.registry.ModItems;
 import com.toto.registry.ModSounds;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -24,6 +28,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -36,10 +41,24 @@ import net.minecraft.world.entity.ai.goal.TemptGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.TieredItem;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.ShieldItem;
+import net.minecraft.world.item.ArrowItem;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -66,6 +85,13 @@ public class TotoEntity extends PathfinderMob {
 
     /** false = salvaje (deambula, la IA no corre). true = ya recibio su primera motish. */
     private boolean domesticated = false;
+
+    // Aprendizaje de preferencias de regalos y objetos que Toto dejó cerca del jugador.
+    private final TotoGiftLearner giftLearner = new TotoGiftLearner();
+    private int giftCooldown = 10;
+    private final List<PendingGift> pendingGifts = new ArrayList<>();
+
+    private record PendingGift(ItemEntity item, TotoGiftLearner.Category category, long createdAt) {}
 
     public TotoEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -191,9 +217,86 @@ public class TotoEntity extends PathfinderMob {
                     double reward = TotoActionExecutor.execute(this, decision.action());
                     this.mlp.train(decision.action(), reward);
                     updateOverheadLabel(decision.action());
+                    updateGifts();
                 }
             }
         }
+    }
+
+
+    /**
+     * Actualiza los regalos pendientes y, cuando corresponde, deja uno cerca del jugador.
+     * Este método se ejecuta una vez por segundo desde tick().
+     */
+    private void updateGifts() {
+        if (!(this.level() instanceof ServerLevel sl)) return;
+
+        // 1) Evaluar regalos pendientes: aprender de lo que hizo el jugador.
+        long now = sl.getGameTime();
+        Iterator<PendingGift> it = pendingGifts.iterator();
+        while (it.hasNext()) {
+            PendingGift g = it.next();
+            if (!g.item().isAlive()) {
+                giftLearner.learn(g.category(), TotoTuning.GIFT_PICKED_REWARD);
+                it.remove();
+            } else if (now - g.createdAt() > TotoTuning.GIFT_TIMEOUT_TICKS) {
+                giftLearner.learn(g.category(), TotoTuning.GIFT_IGNORED_REWARD);
+                it.remove();
+            }
+        }
+
+        // 2) Dar un regalo nuevo (solo en chill, con jugador cerca).
+        if (giftCooldown > 0) {
+            giftCooldown--;
+            return;
+        }
+        if (getMode() != MODE_CHILL || pendingGifts.size() >= 3) return;
+        Player p = sl.getNearestPlayer(this, 6.0D);
+        if (p == null) return;
+
+        giveGift(sl, p);
+        giftCooldown = TotoTuning.GIFT_COOLDOWN_SEC;
+    }
+
+    private void giveGift(ServerLevel sl, Player player) {
+        TotoGiftLearner.Category wanted = giftLearner.choose(this.random);
+
+        LootTable table = sl.getServer().getLootData().getLootTable(TotoMod.id("gameplay/toto_gift"));
+        LootParams params = new LootParams.Builder(sl)
+                .withParameter(LootContextParams.THIS_ENTITY, this)
+                .withParameter(LootContextParams.ORIGIN, this.position())
+                .create(LootContextParamSets.GIFT);
+
+        // La tabla es una sola: se tira varias veces hasta que salga algo de la categoría elegida.
+        ItemStack gift = ItemStack.EMPTY;
+        for (int i = 0; i < 40; i++) {
+            List<ItemStack> roll = table.getRandomItems(params);
+            if (roll.isEmpty()) continue;
+            gift = roll.get(0);
+            if (categoryOf(gift) == wanted) break;
+        }
+        if (gift.isEmpty()) return;
+
+        ItemEntity drop = new ItemEntity(sl, getX(), getY() + 1.0D, getZ(), gift);
+        Vec3 dir = player.position().subtract(this.position()).normalize().scale(0.25D);
+        drop.setDeltaMovement(dir.x, 0.2D, dir.z);
+        drop.setPickUpDelay(10);
+        sl.addFreshEntity(drop);
+
+        pendingGifts.add(new PendingGift(drop, categoryOf(gift), sl.getGameTime()));
+        this.swing(InteractionHand.MAIN_HAND);
+        speak(ModSounds.CHILL);
+    }
+
+    private static TotoGiftLearner.Category categoryOf(ItemStack stack) {
+        Item item = stack.getItem();
+        if (item.isEdible()) return TotoGiftLearner.Category.FOOD;
+        if (item instanceof ArmorItem) return TotoGiftLearner.Category.ARMOR;
+        if (item instanceof TieredItem || item instanceof BowItem
+                || item instanceof ShieldItem || item instanceof ArrowItem) {
+            return TotoGiftLearner.Category.TOOLS;
+        }
+        return TotoGiftLearner.Category.OTHER;
     }
 
     /** Pone un item en la mano principal y se lo quita pasados unos ticks. */
@@ -412,6 +515,11 @@ public class TotoEntity extends PathfinderMob {
         super.addAdditionalSaveData(tag);
         TotoPersistence.save(tag, this.state, this.memory, this.mlp);
         tag.putBoolean(TAG_DOMESTICATED, domesticated);
+        ListTag q = new ListTag();
+        for (int i = 0; i < giftLearner.size(); i++) {
+            q.add(DoubleTag.valueOf(giftLearner.getValue(i)));
+        }
+        tag.put("TotoGiftQ", q);
     }
 
     @Override
@@ -419,6 +527,10 @@ public class TotoEntity extends PathfinderMob {
         super.readAdditionalSaveData(tag);
         TotoPersistence.load(tag, this.state, this.memory, this.mlp);
         this.domesticated = tag.getBoolean(TAG_DOMESTICATED);
+        ListTag q = tag.getList("TotoGiftQ", Tag.TAG_DOUBLE);
+        for (int i = 0; i < q.size() && i < giftLearner.size(); i++) {
+            giftLearner.setValue(i, q.getDouble(i));
+        }
         updateMode();
     }
 

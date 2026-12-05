@@ -46,7 +46,7 @@ public final class TotoTuning {
     // Troleos a distancia (bolas de nieve, huevos, flechas)
     public static final double TROLL_RANGED_MIN_DIST = 3.0D;         // mas cerca que esto solo golpea
     public static final double TROLL_RANGED_MAX_DIST = 20.0D;
-    public static final int TROLL_RANGED_COOLDOWN_TICKS = 80;        // ~3.5 s entre travesuras (mas un extra al azar)
+    public static final int TROLL_RANGED_COOLDOWN_TICKS = 80;        // ~4 s entre travesuras (mas un extra al azar)
     public static final double TROLL_ARROW_DAMAGE = 1.0D;            // flecha de dano: ~1 corazon
     public static final int TROLL_ARROW_POISON_TICKS = 100;          // 5 s de veneno (el veneno nunca mata)
     public static final int TROLL_ARROW_LEVITATION_TICKS = 60;       // 3 s de levitacion (el shulker da 10 s)
@@ -54,10 +54,16 @@ public final class TotoTuning {
     // Explosion del troll (no rompe bloques ni destruye items; solo daña y empuja a jugadores con vista directa)
     public static final double TROLL_EXPLOSION_TRIGGER_DIST = 5.0D;  // se infla cuando estas a esta distancia
     public static final double TROLL_EXPLOSION_RADIUS = 4.0D;
-    public static final double TROLL_EXPLOSION_MAX_DAMAGE = 8.0D;    // a quemarropa: 3 corazones; baja con la distancia
+    public static final double TROLL_EXPLOSION_MAX_DAMAGE = 8.0D;    // a quemarropa: 4 corazones; baja con la distancia
     public static final double TROLL_EXPLOSION_KNOCKBACK = 1.3D;
     public static final int TROLL_EXPLOSION_FUSE_TICKS = 30;         // 1.5 s de aviso mientras se hincha
     public static final int TROLL_EXPLOSION_COOLDOWN_TICKS = 500;    // ~25 s entre explosiones (mas un extra al azar)
+
+    // Regalos del chill y su aprendizaje (TotoGiftLearner)
+    public static final double GIFT_PICKED_REWARD = 1.0D;    // el jugador recogio el regalo
+    public static final double GIFT_IGNORED_REWARD = -0.3D;  // lo dejo tirado hasta que expiro
+    public static final int GIFT_TIMEOUT_TICKS = 600;        // 30 s para recogerlo
+    public static final int GIFT_COOLDOWN_SEC = 40;          // segundos entre regalos
 
     // Busca motish tirada a esta distancia (solo el troll, para poder calmarlo con un lanzamiento)
     public static final double MOTISH_SEEK_RANGE = 12.0D;
